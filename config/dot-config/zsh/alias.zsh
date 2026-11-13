@@ -46,14 +46,14 @@ elif [ "$(uname -s)" = "Darwin" ]; then
 		local -a files
 		local force=0 opts_done=0 ret=0 arg
 		for arg in "$@"; do
-			if ((!opts_done)) && [[ $arg == -- ]]; then
+			if ((! opts_done)) && [[ $arg == -- ]]; then
 				opts_done=1
-			elif ((!opts_done)) && [[ $arg == -?* ]]; then
+			elif ((! opts_done)) && [[ $arg == -?* ]]; then
 				[[ $arg == -*f* ]] && force=1
 			elif [[ -e $arg || -L $arg ]]; then
 				[[ $arg == -* ]] && arg="./$arg" # trash has no --
 				files+=("$arg")
-			elif ((!force)); then
+			elif ((! force)); then
 				print -u2 "rm: $arg: No such file or directory"
 				ret=1
 			fi
@@ -97,5 +97,12 @@ if [ "$(uname -s)" = "Linux" ]; then
 		sys="sudo systemctl"
 fi
 
-# Runtime version switching lives in the `setJava` and `setNode` autoloaded
+# copy stdin to the clipboard without trailing newline(s)
+pbc() { printf '%s' "$(cat)" | pbcopy; }
+alias copy="pbc"
+
+# new lowercase UUID, clipboard-ready
+uuid() { uuidgen | tr '[:upper:]' '[:lower:]' | pbc; }
+
+#Runtime version switching lives in the `setJava` and `setNode` autoloaded
 # functions (see ~/.config/zsh/functions), not here.

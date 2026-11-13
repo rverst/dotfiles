@@ -3,6 +3,7 @@
 #
 # Usage:
 #   tm           - open fzf picker: running sessions (switch) + discovered project dirs (new session)
+#   tm --ticket  - prompt for a ticket id (prefix prefilled), pick a folder, create session with ticket layout
 #   tm <session> - attach/switch to a running session by name, or create a bare one
 #
 # Configuration: ~/.config/tmux/projects.yaml
@@ -13,7 +14,10 @@ TM_CONFIG="${TM_CONFIG:-$HOME/.config/tmux/projects.yaml}"
 #   _tm_subs    — "from\tto" pairs for session name substitutions
 #   _tm_windows — "name\tcommand\tsplit" triples for windows to create per session
 #   _tm_sources — "path\tmode\tdepth\texcludes" per source entry
-typeset -ga _tm_subs _tm_windows _tm_sources
+#   _tm_ticket_windows — like _tm_windows, used for ticket sessions (tm --ticket)
+#   _tm_ticket_prefix  — prefilled ticket prefix (default "OMS-")
+typeset -ga _tm_subs _tm_windows _tm_sources _tm_ticket_windows
+typeset -g _tm_ticket_prefix
 
 # Used as a return-by-reference to avoid subshell forks in hot paths.
 typeset -g _tm_name_result
@@ -25,6 +29,8 @@ _tm_load_config() {
   _tm_subs=()
   _tm_windows=()
   _tm_sources=()
+  _tm_ticket_windows=()
+  _tm_ticket_prefix="OMS-"
   local rec
   # Read whole lines: IFS=$'\t' read would collapse empty fields (tab is whitespace)
   while IFS= read -r rec; do
@@ -32,6 +38,8 @@ _tm_load_config() {
       SUB) _tm_subs+=("${rec#*	}") ;;
       WIN) _tm_windows+=("${rec#*	}") ;;
       SRC) _tm_sources+=("${rec#*	}") ;;
+      TPFX) _tm_ticket_prefix="${rec#*	}" ;;
+      TWIN) _tm_ticket_windows+=("${rec#*	}") ;;
     esac
   done < <(yq e '
     (.substitutions | to_entries | .[] | "SUB\t" + .key + "\t" + .value),
@@ -39,7 +47,10 @@ _tm_load_config() {
     (.sources | .[] |
       "SRC\t" + .path + "\t" + .mode + "\t" +
       (.depth // 1 | tostring) + "\t" +
-      (.exclude // [] | join(" ")))
+      (.exclude // [] | join(" "))),
+    ("TPFX\t" + (.ticket.prefix // "OMS-")),
+    ((.ticket.windows // [{"name": "clocker", "split": "h"}]) | .[] |
+      "TWIN\t" + .name + "\t" + (.command // "") + "\t" + (.split // ""))
   ' "$TM_CONFIG")
 }
 
@@ -192,6 +203,41 @@ _tm_create_session() {
 
 [[ -n "$TMUX" ]] && _tm_change="switch-client" || _tm_change="attach-session"
 
+fzf_popup_opts=()
+[[ -n "$TM_POPUP" ]] && fzf_popup_opts=(--no-tmux --height=100%)
+
+# Ticket mode: prompt for a ticket id, pick a folder, create session with ticket layout
+if [[ "$1" == "--ticket" || "$1" == "-t" ]]; then
+  _tm_load_config
+  ticket="$_tm_ticket_prefix"
+  # ESC / ctrl-c abort the prompt
+  KEYTIMEOUT=1
+  bindkey '^[' send-break
+  vared -p 'Ticket: ' ticket || exit
+  ticket="${ticket// /}"
+  [[ -z "$ticket" || "$ticket" == "$_tm_ticket_prefix" ]] && exit
+
+  if tmux has-session -t "=$ticket" 2>/dev/null; then
+    tmux "$_tm_change" -t "=$ticket"
+    exit
+  fi
+
+  selection=$(_tm_discover \
+    | fzf --no-sort "${fzf_popup_opts[@]}" \
+          --delimiter=$'\t' \
+          --with-nth='1' \
+          --preview='echo {2}' \
+          --preview-window='up:1:nowrap' \
+          --prompt="$ticket folder> " \
+          --header='enter: open  |  ctrl-c: cancel')
+  [[ -z "$selection" ]] && exit
+
+  _tm_windows=("${_tm_ticket_windows[@]}")
+  _tm_create_session "$ticket" "${selection#*	}"
+  tmux "$_tm_change" -t "=$ticket"
+  exit
+fi
+
 # Direct argument: either a session name or a directory path
 if [[ -n "$1" ]]; then
   arg="${1/#\~/$HOME}"
@@ -258,9 +304,6 @@ for (( i=1; i<=${#entries}; i++ )); do
   fi
   display_lines+=("$line")
 done
-
-fzf_popup_opts=()
-[[ -n "$TM_POPUP" ]] && fzf_popup_opts=(--no-tmux --height=100%)
 
 selection=$(printf '%s\n' "${display_lines[@]}" \
   | fzf --ansi --no-sort "${fzf_popup_opts[@]}" \

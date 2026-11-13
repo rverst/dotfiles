@@ -13,6 +13,8 @@ export COMPOSE_MENU=false
 export RBENV_ROOT="${XDG_DATA_HOME:-${HOME}/.local/share}/rbenv"
 export CLAUDE_CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/claude"
 
+PROMPT_EOL_MARK=''
+
 #vi mode
 bindkey -v
 export KEYTIMEOUT=1
@@ -58,7 +60,7 @@ autoload -U compinit
   fi
   # compile to a unique temp file and rename atomically: parallel shells (tmux) otherwise race on the .zwc
   if [[ ! -f $dump.zwc || $dump -nt $dump.zwc ]]; then
-    { zcompile "$dump.$$.zwc" "$dump" 2>/dev/null && command mv -f "$dump.$$.zwc" "$dump.zwc" || command rm -f "$dump.$$.zwc"; } &!
+    { zcompile "$dump.$$.zwc" "$dump" 2>/dev/null && command mv -f "$dump.$$.zwc" "$dump.zwc" || command rm -f "$dump.$$.zwc"; } &|
   fi
 }
 
