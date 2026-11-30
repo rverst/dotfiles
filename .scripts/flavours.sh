@@ -364,3 +364,26 @@ flavour_encrypt_changes() {
 
 	[ "${placeholder_skipped}" -eq 0 ]
 }
+
+# flavour_run_hooks <action> <layer>...
+# Runs the tracked per-layer hook .hooks/post-stow.d/<layer>.sh (if present) for
+# each given layer, after stowing. <action> is "stow" (install/reinstall/update/
+# switch) or "unstow" (uninstall/switch away), exported as DOT_ACTION along with
+# DOT_LAYER, DOTFILES_DIR and DOT_DRY. Hooks run in their own bash process so
+# their errexit can't abort us; a failing hook only warns. Always succeeds.
+flavour_run_hooks() {
+	local action="$1"
+	shift
+	local hooks_dir="${DOTFILES_DIR}/.hooks/post-stow.d"
+	local layer hook
+	for layer in "$@"; do
+		hook="${hooks_dir}/${layer}.sh"
+		[ -f "${hook}" ] || continue
+		info "  hook: ${layer} (${action})"
+		if ! DOT_ACTION="${action}" DOT_LAYER="${layer}" DOTFILES_DIR="${DOTFILES_DIR}" \
+			DOT_DRY="${DOT_DRY:-}" bash "${hook}"; then
+			warn "  hook ${layer}.sh failed (${action}); stow itself succeeded"
+		fi
+	done
+	return 0
+}

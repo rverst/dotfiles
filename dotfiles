@@ -153,6 +153,12 @@ stow_packages() {
 	done
 
 	if [ "${action}" = "-D" ]; then
+		flavour_run_hooks unstow "${layers[@]}"
+	else
+		flavour_run_hooks stow "${layers[@]}"
+	fi
+
+	if [ "${action}" = "-D" ]; then
 		for layer in "${layers[@]}"; do
 			flavour_cleanup_stow "${layer}"
 		done
@@ -328,6 +334,7 @@ do_flavour() {
 		[ -n "${DOT_DRY:-}" ] && unstow_flags="${unstow_flags} -nv"
 		stow --dotfiles ${unstow_flags} -t "${HOME}" -d "${DOTFILES_DIR}/flavours" -D "decrypted-${previous_flavour}"
 	fi
+	flavour_run_hooks unstow "${previous_flavour}"
 
 	flavour_set_current "${target_flavour}"
 

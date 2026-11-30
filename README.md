@@ -71,6 +71,16 @@ is the local source of truth**: your edits there are preserved, and
 `dotfiles status` (or the pre-commit hook) re-encrypts changed files back into
 `flavours/<layer>/`.
 
+**Post-stow hooks.** `.hooks/post-stow.d/<layer>.sh` (tracked, plaintext,
+never stowed) runs after stowing for each active layer (`common` + current
+flavour), with `DOT_ACTION=stow|unstow`, `DOT_LAYER` and `DOT_DRY` set. Hooks
+must honour `DOT_DRY`; a failing hook only warns. Example: `work.sh` copies
+`~/.config/fiege-claude` with symlinks resolved to
+`~/.local/state/fiege-claude-rc`, because the fiege-claude container mounts
+only that directory and stow's relative links would dangle inside it (set
+`FIEGE_USER_RC_DIR` in `container/.env` to the copy). Edits reach the copy on
+the next `dotfiles reinstall`.
+
 ### Age encryption
 
 - **Per-machine key:** `.age/keys.txt` (gitignored, generated on first install).

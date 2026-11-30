@@ -66,3 +66,4 @@ Multi-machine flow: a new machine generates its own keypair and `age_init` adds 
 - Run `bats tests/` after touching `.scripts/*.sh`; the suite sources them in a sandboxed `HOME`/`DOTFILES_DIR`.
 - `copy` into a non-active flavour only writes the `.age`; it materializes (and goes live) when you switch to that flavour. Copy into the active flavour or `common` restows immediately.
 - Don't put the same target path in both `common` and a machine flavour — stow will refuse the overlap.
+- Post-stow hooks live in `.hooks/post-stow.d/<layer>.sh` (not inside `flavours/<layer>/`, where they would be encrypted and stowed). `flavour_run_hooks` runs them in a separate `bash` after `stow_packages` and on flavour switch-away (`DOT_ACTION=unstow`); they must honour `DOT_DRY`. `work.sh` materializes `~/.config/fiege-claude` as real files for the fiege-claude container — after editing those files, `dotfiles reinstall`.
