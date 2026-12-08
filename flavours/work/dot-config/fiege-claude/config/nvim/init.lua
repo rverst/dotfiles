@@ -28,38 +28,46 @@ vim.g.clipboard = {
 }
 vim.opt.clipboard = "unnamedplus"
 
--- Install `lazy.nvim` plugin manager
--- See `:help lazy.nvim.txt` or https://github.com/folke/lazy.nvim for more info
-local lazypath = vim.fn.stdpath("data") .. "/lazy/lazy.nvim"
-if not vim.uv.fs_stat(lazypath) then
-	local lazyrepo = "https://github.com/folke/lazy.nvim.git"
-	-- clocker forwards git into the workspace container when the cwd is under
-	-- /workspace; a cwd outside it keeps the clone in this container.
-	vim.fn.mkdir(vim.fn.stdpath("data"), "p")
-	local out = vim.system(
-		{ "git", "clone", "--filter=blob:none", "--branch=stable", lazyrepo, lazypath },
-		{ cwd = vim.fn.stdpath("data"), text = true }
-	):wait()
+-- Plugins are managed by the built-in vim.pack (see `:help vim.pack`).
+-- The lockfile nvim-pack-lock.json lives next to this file, but the config is
+-- mounted read-only in the container, so vim.pack can't write it there. Add
+-- and update plugins on the host and commit the lockfile:
+--   NVIM_APPNAME=fiege-claude/config/nvim nvim +"lua vim.pack.update()"
+vim.api.nvim_create_autocmd("PackChanged", {
+	callback = function(ev)
+		local data = ev.data
+		if data.spec.name == "telescope-fzf-native.nvim" and data.kind ~= "delete" then
+			vim.system({ "make" }, { cwd = data.path })
+		end
+	end,
+})
 
-	if out.code ~= 0 then
-		error("Error cloning lazy.nvim:\n" .. (out.stderr or ""))
-		return
-	end
+-- clocker forwards git into the workspace container when the cwd is under
+-- /workspace; cloning from the data dir keeps it in this container.
+local cwd = vim.uv.cwd()
+vim.fn.mkdir(vim.fn.stdpath("data"), "p")
+vim.uv.chdir(vim.fn.stdpath("data"))
+local ok, err = pcall(vim.pack.add, {
+	{ src = "https://github.com/catppuccin/nvim", name = "catppuccin" },
+	"https://github.com/folke/snacks.nvim",
+	"https://github.com/nvim-tree/nvim-web-devicons",
+	"https://github.com/nvim-lua/plenary.nvim",
+	"https://github.com/nvim-telescope/telescope.nvim",
+	"https://github.com/nvim-telescope/telescope-fzf-native.nvim",
+	"https://github.com/nvim-telescope/telescope-ui-select.nvim",
+	"https://github.com/nvim-telescope/telescope-symbols.nvim",
+	{ src = "https://github.com/saghen/blink.cmp", version = vim.version.range("1.*") },
+	"https://github.com/moyiz/blink-emoji.nvim",
+	"https://github.com/lewis6991/gitsigns.nvim",
+	"https://github.com/echasnovski/mini.nvim",
+	"https://github.com/tpope/vim-sleuth",
+	"https://github.com/MeanderingProgrammer/render-markdown.nvim",
+	"https://github.com/nvim-lualine/lualine.nvim",
+	"https://github.com/stevearc/oil.nvim",
+}, { confirm = false })
+vim.uv.chdir(cwd)
+if not ok then
+	vim.notify("vim.pack.add failed:\n" .. tostring(err), vim.log.levels.ERROR)
 end
 
--- Add the plugin to the runtimepath
----@diagnostic disable-next-line: undefined-field
-vim.opt.rtp:prepend(lazypath)
-
--- Set up lazy and load the plugins from ./lua/plugins/...
--- Config for plugins might live in ./lua/rv/config/...
--- for easy reloading of the configuration (source %)
-require("lazy").setup({ import = "rv.plugins" }, {
-	change_detection = { notify = true },
-	lockfile = vim.fn.stdpath("data") .. "/lazy-lock.json",
-	-- lazy clones plugins from the nvim cwd; under /workspace that clone is
-	-- forwarded to the workspace container, so missing plugins install only
-	-- when nvim starts outside it:
-	--   cd ~ && nvim --headless "+Lazy! install" +qa
-	install = { missing = not vim.startswith(vim.uv.cwd() .. "/", "/workspace/") },
-})
+require("rv.plugins")

@@ -1,23 +1,6 @@
 local set = vim.keymap.set
 local utils = require('rv.utils')
 
-if not vim.g.vscode then
-  local ok, wk = pcall(require, 'which-key')
-  if ok then
-    wk.add({
-      { '<leader>b', group = '[B]uffer', icon = '﬘' },
-      { '<leader>c', group = '[C]ode', icon = '󰅩' },
-      { '<leader>d', group = '[D]ebug', icon = '󰃤' },
-      { '<leader>f', group = '[F]ind', icon = '󰍉' },
-      { '<leader>g', group = '[G]it', icon = '󰊢' },
-      { '<leader>h', group = '[H]arpoon', icon = '⇀' },
-      { '<leader>l', group = '[L]int', icon = '󰦕' },
-      { '<leader>u', group = '[U]tils', icon = '󰙵' },
-      { '<leader>w', group = '[W]orkspace', icon = '󰈺' },
-    })
-  end
-end
-
 -- Clear search highlights by pressing <ESC> in normal mode
 set('n', '<Esc>', '<cmd>nohlsearch<CR>')
 
@@ -112,9 +95,6 @@ end
 set('n', '<F1>', function()
   vim.cmd('help ' .. vim.fn.expand('<cword>'))
 end, { desc = 'Open help for the word under the cursor', silent = true })
-
--- Neo-tree
-set('n', '<F4>', ':Neotree toggle reveal<CR>', { desc = 'Toggle Neo-Tree', silent = true })
 
 set('n', '<leader>uf', function()
   vim.notify(vim.bo.filetype, vim.log.levels.INFO, { title = ' Filetype' })
