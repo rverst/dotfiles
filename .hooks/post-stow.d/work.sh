@@ -28,8 +28,4 @@ if [ -n "${DOT_DRY:-}" ]; then
 fi
 
 mkdir -p "${dst}"
-# -L dereferences the stow symlinks; the container expects "bashrc", not ".bashrc".
-rsync -aL --delete --exclude .bashrc --exclude bashrc "${src}/" "${dst}/"
-if [ -e "${src}/.bashrc" ]; then
-	cp -L "${src}/.bashrc" "${dst}/bashrc"
-fi
+rsync -aL --delete "${src}/" "${dst}/"
